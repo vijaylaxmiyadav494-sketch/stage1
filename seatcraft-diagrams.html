@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>SeatCraft – Stage 1 Diagrams</title>
+<meta name="claude:search" content="Stage 1 diagrams for SeatCraft, an exam seating optimizer: a user flow diagram and a system architecture diagram. Mermaid flowcharts on a simple readable page.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f5f1;--fg:#1d1d1b;--card:#fff;--bd:#d9d6cc;--mut:#6b6a64;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#16161a;--fg:#eeeee9;--card:#202026;--bd:#3a3a42;--mut:#a3a29a}}
+:root[data-theme="dark"]{--bg:#16161a;--fg:#eeeee9;--card:#202026;--bd:#3a3a42;--mut:#a3a29a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding:20px;max-width:960px;margin-inline:auto}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:0 0 8px}p{color:var(--mut);margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:16px;margin-bottom:18px;overflow-x:auto}
+</style></head><body>
+<h1>SeatCraft: Stage 1 Diagrams</h1>
+<p>Exam Seating Optimizer · Vijaylaxmi Yadav · Roll No 59</p>
+
+<div class="card"><h2>1. User flow</h2><p>How the exam cell uses the tool from loading a roster to printing charts.</p>
+<pre class="mermaid">
+flowchart TD
+  A[Exam cell opens SeatCraft] --> B[Check or edit room layouts<br/>broken benches, pillars, accessible seats]
+  B --> C[Load roster preset or CSV]
+  C --> D[Press Auto-assign]
+  D --> E[Quick first plan, then swap-and-improve]
+  E --> F[Read penalty score and breakdown]
+  F --> G{Happy with the plan?}
+  G -- No --> H[Swap seats by hand<br/>see score change live]
+  H --> F
+  G -- Yes --> I[Print chart per room]
+  I --> J[Students find seat by roll number]
+  K[Late change: new student or broken bench] --> L[Repair plan in milliseconds]
+  L --> F
+</pre></div>
+
+<div class="card"><h2>2. System diagram</h2><p>Main parts of the app and how data moves between them. Everything runs in the browser, with no server or database.</p>
+<pre class="mermaid">
+flowchart LR
+  subgraph DATA[Plain data files]
+    R[(Room layouts)]
+    S[(Student roster)]
+    P[(Penalty rules and weights)]
+  end
+  subgraph APP[Browser app: HTML, CSS, JavaScript]
+    ED[Room editor]
+    AS[Assigner<br/>quick first plan]
+    IM[Improver<br/>swap and keep if better]
+    PL{{Plan<br/>seat to student map}}
+    SC[Scoring engine]
+    SW[Swap tester]
+    RP[Repair<br/>late student or broken bench]
+    UI[Bench grid and penalty breakdown]
+    PR[Print chart and roll lookup]
+  end
+  R --> ED --> PL
+  S --> AS
+  R --> AS
+  AS --> PL
+  PL --> IM --> PL
+  P --> SC
+  PL --> SC --> UI
+  UI --> SW --> PL
+  ED --> RP --> PL
+  UI --> PR
+</pre></div>
+
+</body></html>

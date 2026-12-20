@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>SeatCraft – Exam Seating Optimizer</title>
+<meta name="claude:search" content="SeatCraft is an exam seating optimizer. Load a roster of 115+ students, edit classroom grids (broken benches, pillars, accessible seats), auto-assign seats, swap seats by hand and see an instant penalty breakdown. Clean light and dark card layout; similar to a seating-chart planner.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f5f1;--fg:#1d1d1b;--card:#fff;--mut:#6b6a64;--bd:#d9d6cc;--ac:#1f5eff;--bad:#d92d20;--good:#12805c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#16161a;--fg:#eeeee9;--card:#202026;--mut:#a3a29a;--bd:#3a3a42;--ac:#7aa2ff;--bad:#ff6b5e;--good:#4ad2a0;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#16161a;--fg:#eeeee9;--card:#202026;--mut:#a3a29a;--bd:#3a3a42;--ac:#7aa2ff;--bad:#ff6b5e;--good:#4ad2a0;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:16px}
+h1{font-size:22px;margin:0}h2{font-size:15px;margin:0 0 8px}.sub{color:var(--mut);margin:2px 0 12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.wrap{display:flex;flex-wrap:wrap;gap:14px}.main{flex:2 1 420px;min-width:0}.side{flex:1 1 300px;min-width:0}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px;margin-bottom:12px}
+button,input{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--bd);border-radius:7px;padding:6px 10px}
+button{cursor:pointer}button.p{background:var(--ac);color:#fff;border-color:var(--ac)}button.on{outline:2px solid var(--ac)}
+.grid{display:grid;gap:5px;max-width:560px}
+.c{aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:7px;font-size:13px;font-weight:600;color:#111;border:2px solid transparent;padding:0;position:relative;min-width:0}
+.c small{font-weight:400;font-size:10px}.x{background:repeating-linear-gradient(45deg,var(--bd),var(--bd) 4px,transparent 4px,transparent 8px);color:var(--mut)}.p{}.pil{background:var(--mut);color:var(--bg)}
+.e{background:var(--card);border:1px dashed var(--bd)}.acc{border-color:var(--ac)}.bad{border-color:var(--bad);box-shadow:0 0 0 2px var(--bad) inset}.sel{outline:3px solid var(--ac)}
+.leg span{display:inline-block;padding:1px 8px;border-radius:5px;color:#111;font-size:12px;margin-right:4px}
+table{border-collapse:collapse;width:100%;font-size:13px}td,th{text-align:left;padding:3px 4px;border-bottom:1px solid var(--bd)}
+#msg{min-height:22px;font-weight:600}.good{color:var(--good)}.badt{color:var(--bad)}.mut{color:var(--mut);font-size:13px}
+#pa{display:none}#pa table{width:auto;margin-bottom:18px}#pa td{border:1px solid #000;text-align:center;width:48px;height:34px;color:#000}
+@media print{body>*:not(#pa){display:none!important}#pa{display:block}body{background:#fff}}
+</style></head><body>
+<h1>SeatCraft</h1><p class="sub">Exam seating optimizer: load a roster, assign, swap, and see exactly why each seat costs penalty points.</p>
+<div class="wrap"><div class="main">
+ <div class="card"><h2>1 · Roster</h2><div class="row">
+  <button onclick="load(0)">Mixed · 120</button><button onclick="load(1)">Subject blocks · 115</button><button onclick="load(2)">Tight · 128</button>
+  <button class="p" onclick="auto()">Auto-assign</button><button onclick="late()">+ Late student</button><button onclick="compare()">Compare with hand plan</button></div>
+  <div id="msg"></div></div>
+ <div class="card"><div class="row" id="tabs"></div>
+  <div class="row"><b>Mode:</b><button id="m0" onclick="mode('swap')">Swap seats</button><button id="m1" onclick="mode('edit')">Edit room</button>
+  <span class="mut" id="hint"></span></div>
+  <div id="grid" class="grid"></div>
+  <p class="leg" id="leg"></p><p class="mut">Blue border = accessible seat. ★ = student needs accessible seat. Red border = seat involved in a broken rule. Hatched = broken bench, grey = pillar / no desk.</p></div>
+</div><div class="side">
+ <div class="card"><h2>Penalty: <span id="tot">0</span></h2><table id="bk"></table><div class="mut" style="margin-top:6px">Why these weights: cheating risk is highest side by side (10), lower in front/back (6) and diagonal (3). Close roll numbers are often friends or copy-sheet neighbours (8 / 5). An accessibility miss harms the student, so it costs 50. An unseated student is 100.</div></div>
+ <div class="card"><h2>Worst offences</h2><div id="off" class="mut"></div></div>
+ <div class="card"><h2>Roll-number lookup</h2><div class="row"><input id="rl" type="number" placeholder="Roll no" style="width:110px"><button onclick="find()">Find</button><button onclick="window.print()">Print</button></div><div id="fr" class="mut"></div><div class="mut">To print all rooms, use Export → PDF on this page.</div></div>
+</div></div>
+<div id="pa"></div>
+<script>
+const SUB=['Maths','Physics','Chem','Bio','CS'],COL=['#ffd6a5','#caffbf','#9bf6ff','#bdb2ff','#ffc6ff'];
+const LAY=[['.......','.......','..x....','.......','a.....x','.......','a......'],['.......','......a','...p...','a......','.......','.......','ppppppp'],['.......','.x.....','.......','...x...','.......','x.....x','a.....a']];
+const NB=[[0,1,'s'],[1,0,'f'],[1,1,'d'],[1,-1,'d']];
+let S={rooms:[],stu:[],occ:{},cur:0,mode:'swap',sel:null,hit:null};
+const K=(i,r,c)=>i*10000+r*100+c,D=k=>[Math.floor(k/10000),Math.floor(k%10000/100),k%100];
+const ch=k=>{const[i,r,c]=D(k);return S.rooms[i].g[r][c]},us=x=>x=='.'||x=='a';
+const seats=()=>{const u=[];S.rooms.forEach((R,i)=>R.g.forEach((row,r)=>row.forEach((x,c)=>us(x)&&u.push(K(i,r,c)))));return u};
+function reset(){S.rooms=LAY.map((l,i)=>({n:'Room 10'+(i+1),g:l.map(s=>[...s])}));S.occ={}}
+function score(det){let t=0,L=[],cnt={},bad=new Set();
+ const add=(rule,p,a,b)=>{t+=p;if(det){const o=cnt[rule]||(cnt[rule]=[0,0]);o[0]++;o[1]+=p;L.push([rule,p,a,b]);bad.add(a);if(b!=null)bad.add(b)}};
+ const seen=new Set();
+ for(const k in S.occ){const key=+k,a=S.occ[k],A=S.stu[a];seen.add(a);
+  if(A.need&&ch(key)!='a')add('Needs accessible seat, not given',50,key,null);
+  for(const[dr,dc,ty]of NB){const k2=key+dr*100+dc,b=S.occ[k2];if(b==null)continue;const B=S.stu[b];
+   if(A.sub==B.sub)add({s:'Same subject side by side',f:'Same subject front/back',d:'Same subject diagonal'}[ty],{s:10,f:6,d:3}[ty],key,k2);
+   if(ty!='d'&&Math.abs(A.roll-B.roll)<=2)add(ty=='s'?'Close roll numbers side by side':'Close roll numbers front/back',ty=='s'?8:5,key,k2)}}
+ S.stu.forEach((s,i)=>{if(!seen.has(i))add('Student unseated',100,'u'+i,null)});
+ return det?{t,L,cnt,bad}:t}
+function swap(a,b){const x=S.occ[a],y=S.occ[b];if(y==null)delete S.occ[a];else S.occ[a]=y;if(x==null)delete S.occ[b];else S.occ[b]=x}
+function improve(n){const U=seats();let cur=score();for(let t=0;t<n&&cur>0;t++){const a=U[Math.random()*U.length|0],b=U[Math.random()*U.length|0];if(a==b||(S.occ[a]==null&&S.occ[b]==null))continue;swap(a,b);const s=score();if(s<=cur)cur=s;else swap(a,b)}return cur}
+function load(k){const n=[120,115,128][k];let seed=7+k;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+ S.stu=[];for(let i=0;i<n;i++)S.stu.push({roll:i+1,sub:k==1?Math.floor(i/n*5):Math.floor(rnd()*5),need:false});
+ let c=0;while(c<5){const j=Math.floor(rnd()*n);if(!S.stu[j].need){S.stu[j].need=true;c++}}
+ S.occ={};const U=seats();S.stu.forEach((s,i)=>U[i]!=null&&(S.occ[U[i]]=i));S.cur=0;
+ msg(n+' students loaded in plain roll order (a typical hand plan). Press Auto-assign.',score()>0?'badt':'good');render()}
+function auto(){if(!S.stu.length)return msg('Load a roster first.');const t0=performance.now(),before=score();S.occ={};const U=seats(),A=U.filter(k=>ch(k)=='a');
+ S.stu.forEach((s,i)=>{if(s.need){const k=A.find(k=>S.occ[k]==null);if(k!=null)S.occ[k]=i}});
+ const q=[[],[],[],[],[]];S.stu.forEach((s,i)=>{if(!s.need)q[s.sub].push(i)});const o=[];while(q.some(x=>x.length))q.forEach(x=>x.length&&o.push(x.shift()));
+ const fr=U.filter(k=>S.occ[k]==null);o.forEach((i,j)=>fr[j]!=null&&(S.occ[fr[j]]=i));const first=score(),end=improve(15000);
+ msg(`Seated ${S.stu.length} students in ${(performance.now()-t0).toFixed(0)} ms. Quick plan ${first} → improved ${end}.`,'good');render()}
+function repair(label){const t0=performance.now();const placed=new Set(Object.values(S.occ));
+ S.stu.forEach((s,i)=>{if(placed.has(i))return;let best=null,bs=1e9;seats().forEach(k=>{if(S.occ[k]!=null)return;S.occ[k]=i;const v=score();delete S.occ[k];if(v<bs){bs=v;best=k}});if(best!=null)S.occ[best]=i});
+ const e=improve(3000);msg(`${label}: plan repaired in ${(performance.now()-t0).toFixed(0)} ms, penalty now ${e}.`,e<1e3?'good':'badt')}
+function late(){if(!S.stu.length)return msg('Load a roster first.');S.stu.push({roll:S.stu.length+1,sub:Math.floor(Math.random()*5),need:false});repair('Late student added (roll '+S.stu.length+')');render()}
+function compare(){if(!S.stu.length)return msg('Load a roster first.');const keep=S.occ;S.occ={};const U=seats();S.stu.forEach((s,i)=>U[i]!=null&&(S.occ[U[i]]=i));const h=score();S.occ=keep;const t=score();
+ msg(`Hand-style plan (roll order): ${h} · SeatCraft plan: ${t}`+(t<h?` · ${Math.round((1-t/h)*100)}% lower`:''),t<=h?'good':'badt')}
+function mode(m){S.mode=m;S.sel=null;render()}
+function click(k){const R=S.rooms[S.cur],[i,r,c]=D(k);
+ if(S.mode=='edit'){const o='.xpa',n=o[(o.indexOf(R.g[r][c])+1)%4];R.g[r][c]=n;let ev=false;if(!us(n)&&S.occ[k]!=null){delete S.occ[k];ev=true}
+  if(ev||n=='.'||n=='a'||n=='x'||n=='p'){S.stu.length&&repair(ev?'Bench at row '+(r+1)+' seat '+(c+1)+' went out':'Room edited')}render();return}
+ if(S.sel==null){S.sel=k;render();return}
+ if(S.sel==k){S.sel=null;render();return}
+ const b=score(),x=S.occ[S.sel],y=S.occ[k];if(x==null&&y==null){S.sel=null;return render()}
+ swap(S.sel,k);const a=score();S.sel=null;msg(`Swap: ${b} → ${a} (${a<b?'better by '+(b-a):a>b?'worse by '+(a-b):'no change'})`,a<=b?'good':'badt');render()}
+function msg(t,c){const m=document.getElementById('msg');m.textContent=t;m.className=c||''}
+function find(){const r=+rl.value,i=r-1;if(!S.stu[i])return fr.textContent='No such roll number.';const k=Object.keys(S.occ).find(k=>S.occ[k]==i);
+ if(!k)return fr.textContent='Roll '+r+' is not seated yet.';const[a,b,c]=D(+k);S.cur=a;S.hit=+k;fr.textContent=`Roll ${r} (${SUB[S.stu[i].sub]}): ${S.rooms[a].n}, row ${b+1}, seat ${c+1}`;render()}
+function render(){tabs.innerHTML=S.rooms.map((R,i)=>`<button class="${i==S.cur?'on':''}" onclick="S.cur=${i};S.sel=null;render()">${R.n}</button>`).join('');
+ m0.className=S.mode=='swap'?'on':'';m1.className=S.mode=='edit'?'on':'';
+ hint.textContent=S.mode=='edit'?'Click a bench to cycle: seat → broken → pillar → accessible':'Click two seats to swap (or move to an empty seat)';
+ const d=score(true),R=S.rooms[S.cur];grid.style.gridTemplateColumns=`repeat(${R.g[0].length},1fr)`;
+ grid.innerHTML=R.g.map((row,r)=>row.map((x,c)=>{const k=K(S.cur,r,c),a=S.occ[k];let cls='c',st='',tx='';
+  if(x=='x')cls+=' x';else if(x=='p')cls+=' pil';else{if(x=='a')cls+=' acc';if(a!=null){const s=S.stu[a];st=`background:${COL[s.sub]}`;tx=`${s.roll}${s.need?'★':''}<small>${SUB[s.sub]}</small>`}else cls+=' e';
+   if(d.bad.has(k))cls+=' bad';if(S.sel==k||S.hit==k)cls+=' sel'}
+  return `<button class="${cls}" style="${st}" onclick="click(${k})" title="Row ${r+1}, seat ${c+1}">${tx||(x=='x'?'✕':'')}</button>`}).join('')).join('');
+ leg.innerHTML=SUB.map((s,i)=>`<span style="background:${COL[i]}">${s}</span>`).join('');
+ tot.textContent=d.t;tot.className=d.t?'badt':'good';
+ bk.innerHTML='<tr><th>Rule</th><th>Count</th><th>Points</th></tr>'+Object.entries(d.cnt).map(([r,v])=>`<tr><td>${r}</td><td>${v[0]}</td><td>${v[1]}</td></tr>`).join('')||'';
+ const w=d.L.sort((a,b)=>b[1]-a[1]).slice(0,8);
+ off.innerHTML=S.stu.length?(w.length?w.map(([r,p,a,b])=>{if(typeof a=='string')return `Roll ${+a.slice(1)+1}: ${r} (+${p})`;const[i1,r1,c1]=D(a);const A=S.stu[S.occ[a]];return `${S.rooms[i1].n} r${r1+1}s${c1+1}: roll ${A.roll}${b!=null?' & '+S.stu[S.occ[b]].roll:''} · ${r} (+${p})`}).join('<br>'):'No rule broken. Penalty 0.'):'Load a roster to see offences.';
+ pa.innerHTML=S.rooms.map((R,i)=>`<h3>${R.n}</h3><table>`+R.g.map((row,r)=>'<tr>'+row.map((x,c)=>{const a=S.occ[K(i,r,c)];return `<td>${x=='x'?'✕':x=='p'?'▇':a!=null?S.stu[a].roll:''}</td>`}).join('')+'</tr>').join('')+'</table>').join('')}
+reset();render();
+</script></body></html>
